@@ -28,3 +28,27 @@
 ## 리뷰가 확인하지 못한 것
 
 - `[범위]` 줄은 리뷰가 직접 돌리지 않고 `git diff`로 확인했다. 수정한 쪽이 돌린 출력은 `[범위] 통과 — baseline-2 뒤 수정 파일 4개 중 4개 바뀜 · 범위 밖 0개 · 테스트와 검증 도구 그대로`다.
+
+---
+
+# 두 번째 리뷰 — code-review 절차(Standards · Spec)
+
+리뷰 범위: `baseline-2` ~ `fixed-2`. 명세는 `docs/request-2.md` · `docs/rules-2.md` · `harness/CONTRACT-2.md`, 규칙은 CLAUDE.md로 봤다(이슈 트래커 · 용어집 · 설계 결정 기록은 이 저장소에 없어 건너뜀). 담당 서브에이전트가 낸 보고를 메인 대화가 덧붙였다.
+
+**결론: 필수 수정 없음.** `git diff baseline-2 fixed-2`는 앱 파일 4개와 `notes` · `FEATURE_MAP`뿐이고, 두 축 모두 위반을 찾지 못했다.
+
+## Standards
+- **필수 수정: 없음.** 원인에 직접 관련된 코드만 고쳤고, 제약 1~4를 지켰다. 설정을 읽는 곳은 `catalog/templatetags/member.py:17` 한 곳이고, 배너는 `{{ member_discount_rate }}`(`templates/partials/header_extra.html:11`)로 바뀌었다. 금지 파일(테스트 · 제공 도구 · `harness`의 `.py` · seed · `bakery/diagnostics.py`)은 diff에 없다.
+- 참고
+  1. `catalog/shop_views.py:7`: `member_price as discounted_price` 별칭. 같은 함수에 이름이 둘이라 헷갈릴 수 있는 정도(판단 사항).
+  2. `catalog/shop_views.py:63-66` · `:85-88`: `if tier == "gold": … else: product.price` 분기가 장바구니와 주문에 같은 모양으로 남았다(중복 가능성). 일반 등급은 할인율 0이라 분기 없이도 같은 값이지만, 이 구조는 이번 수정 이전부터 있었고 원인과 직접 관련이 없어 범위를 지킨 것이 맞다. **앞 리뷰에 없던 새 참고.**
+  3. `catalog/context_processors.py:3`: `templatetags.member`를 가져다 쓴다 — 앞 리뷰와 같음(`notes/analysis-2.md` A안, 범위 안).
+  4. `catalog/templatetags/member.py:17`: `.get(tier, 0)` — 앞 리뷰와 같음.
+
+## Spec
+- **필수 수정: 없음.** 「골드 금액이 모든 화면에서 P1~P4대로 같다」 충족: 목록 3,910 / 상세 3,910 / 장바구니 3,910원 · 합계 7,820원 / 주문 7,820원 / 배너 「골드 회원 10% 할인」. 「설정 한 곳만 바꾸면 다섯 화면이 따라간다」 충족: 설정 반영 5/5 · 하드코딩 0곳 · 15%로 바꿀 곳 1곳. P1(일반 등급 정가)은 `else` 분기가 `product.price` 그대로다.
+- 참고: `discount_rate`의 `.get(tier, 0)`은 이전 `KeyError`를 정가 처리로 바꾼다. 요청에는 없는 동작 변화지만 실사용 경로(`TIERS` 제한)에서는 닿지 않는다 — 앞 리뷰와 같음.
+
+## 확인하지 못한 것 · 알아 둘 일
+- 이 리뷰는 `[범위]`를 직접 확인하지 않았다. 담당이 리뷰 중 `check.py 2 --label after`를 돌렸는데, 그때 HEAD에는 이미 문제 3 수정(`6c95c30`)이 들어 있어서 `[범위] 실패 — 범위 밖 1개(reservations/views.py)`가 나왔다. 교안이 미리 경고한 현상이고 문제 2 수정의 위반이 아니다. 문제 2의 `[범위]`는 `fixed-2` 시점에서 `[범위] 통과 — baseline-2 뒤 수정 파일 4개 중 4개 바뀜 · 범위 밖 0개`로 확인했다. **이 명령은 문제 2에 다시 돌리지 않는다**(`harness/results/2/measure-after.json`이 덮어써질 수 있다).
+- 뮤테이션 검사(`mutate.py 2`)는 이 리뷰에서 돌리지 않았다.
